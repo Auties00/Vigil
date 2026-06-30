@@ -53,6 +53,7 @@ jobs:
           usesh: true
           prepare: |
             set -e
+            export IGNORE_OSVERSION=yes
             pkg update -f
             pkg install -y openjdk23 maven
           run: |
