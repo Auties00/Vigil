@@ -51,12 +51,14 @@ jobs:
         with:
           release: '14.2'
           usesh: true
-          # fdescfs/procfs keep the JVM happy on FreeBSD.
           prepare: |
+            set -e
+            pkg update -f
             pkg install -y openjdk23 maven
+          run: |
+            set -e
             mount -t fdescfs fdesc /dev/fd || true
             mount -t procfs proc /proc || true
-          run: |
             export JAVA_HOME=/usr/local/openjdk23
             export PATH="$JAVA_HOME/bin:$PATH"
             java -version
