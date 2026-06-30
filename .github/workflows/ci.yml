@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+# Cancel superseded runs on the same ref to save runner minutes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Windows, macOS and Linux all have GitHub-hosted runners, so each one runs
+  # the real native backend for that platform (IP Helper / SCNetworkReachability / Netlink).
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 23
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '23'
+          cache: maven
+
+      - name: Build and test
+        run: mvn -B -ntp verify
+
+  # No GitHub-hosted BSD runner exists, so run inside a FreeBSD VM on an Ubuntu host.
+  # FreeBSD is the BSD representative because it is the only BSD with a packaged JDK 23;
+  # this exercises the real PF_ROUTE + getifaddrs native backend.
+  freebsd:
+    name: freebsd
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and test (FreeBSD VM)
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: '14.2'
+          usesh: true
+          # fdescfs/procfs keep the JVM happy on FreeBSD.
+          prepare: |
+            pkg install -y openjdk23 maven
+            mount -t fdescfs fdesc /dev/fd || true
+            mount -t procfs proc /proc || true
+          run: |
+            export JAVA_HOME=/usr/local/openjdk23
+            export PATH="$JAVA_HOME/bin:$PATH"
+            java -version
+            mvn -B -ntp verify
