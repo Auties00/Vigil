@@ -6,7 +6,6 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Cancel superseded runs on the same ref to save runner minutes.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -15,8 +14,6 @@ permissions:
   contents: read
 
 jobs:
-  # Windows, macOS and Linux all have GitHub-hosted runners, so each one runs
-  # the real native backend for that platform (IP Helper / SCNetworkReachability / Netlink).
   test:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -37,9 +34,6 @@ jobs:
       - name: Build and test
         run: mvn -B -ntp verify
 
-  # No GitHub-hosted BSD runner exists, so run inside a FreeBSD VM on an Ubuntu host.
-  # FreeBSD is the BSD representative because it is the only BSD with a packaged JDK 23;
-  # this exercises the real PF_ROUTE + getifaddrs native backend.
   freebsd:
     name: freebsd
     runs-on: ubuntu-latest
@@ -55,12 +49,12 @@ jobs:
             set -e
             export IGNORE_OSVERSION=yes
             pkg update -f
-            pkg install -y openjdk23 maven
+            pkg install -y openjdk25 maven
           run: |
             set -e
             mount -t fdescfs fdesc /dev/fd || true
             mount -t procfs proc /proc || true
-            export JAVA_HOME=/usr/local/openjdk23
+            export JAVA_HOME=/usr/local/openjdk25
             export PATH="$JAVA_HOME/bin:$PATH"
             java -version
             mvn -B -ntp verify
